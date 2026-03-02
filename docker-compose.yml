@@ -1,0 +1,82 @@
+services:
+  corn-grand-model-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: corn-grand-model-api
+    command: ["uvicorn", "sem_osc.api:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./exports:/app/exports
+      - ./.env:/app/.env:ro
+    environment:
+      - PYTHONUNBUFFERED=1
+      - DB_PATH=/app/data/patterns.duckdb
+      - CACHE_DIR=/app/data/cache
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+      - API_ALLOWED_HOSTS=localhost,127.0.0.1,corn-grand-model-api
+      - API_ALLOWED_ORIGINS=http://localhost:8501,http://127.0.0.1:8501
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    networks:
+      - corn-grand-model-network
+
+  corn-grand-model-ui:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: corn-grand-model-ui
+    command:
+      [
+        "python",
+        "-m",
+        "streamlit",
+        "run",
+        "ui/streamlit_app.py",
+        "--server.address",
+        "0.0.0.0",
+        "--server.port",
+        "8501",
+        "--server.headless",
+        "true",
+        "--server.enableCORS",
+        "false",
+        "--server.enableXsrfProtection",
+        "false"
+      ]
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./data:/app/data
+      - ./exports:/app/exports
+      - ./.env:/app/.env:ro
+    environment:
+      - PYTHONUNBUFFERED=1
+      - API_HOST=corn-grand-model-api
+      - API_PORT=8000
+      - UI_HOST=0.0.0.0
+      - UI_PORT=8501
+    depends_on:
+      corn-grand-model-api:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8501/_stcore/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    networks:
+      - corn-grand-model-network
+
+networks:
+  corn-grand-model-network:
+    driver: bridge
