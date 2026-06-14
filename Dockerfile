@@ -46,9 +46,8 @@ COPY locations.yaml ./
 COPY .env.example ./
 COPY docker-entrypoint.sh ./docker-entrypoint.sh
 
-# Create data directories and copy seed data
+# Create data directories. Mock deployments seed data at API startup.
 RUN mkdir -p /app/data /app/data/reports
-COPY data/predictions.json ./data/predictions.json
 
 # Create non-root user
 RUN useradd -m -u 1000 semuser && \

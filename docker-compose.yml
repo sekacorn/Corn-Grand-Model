@@ -19,6 +19,8 @@ services:
       - API_PORT=8000
       - API_ALLOWED_HOSTS=localhost,127.0.0.1,corn-grand-model-api
       - API_ALLOWED_ORIGINS=http://localhost:8501,http://127.0.0.1:8501
+      - MOCK_DATA=true
+      - MOCK_SEED=42
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
@@ -64,6 +66,7 @@ services:
       - API_PORT=8000
       - UI_HOST=0.0.0.0
       - UI_PORT=8501
+      - MOCK_DATA=true
     depends_on:
       corn-grand-model-api:
         condition: service_healthy

@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     # Logging
     log_level: str = "INFO"
 
+    # Demo deployment
+    mock_data: bool = False
+    mock_seed: int = 42
+
     def ensure_dirs(self) -> None:
         """Ensure required directories exist."""
         self.db_path.parent.mkdir(parents=True, exist_ok=True)

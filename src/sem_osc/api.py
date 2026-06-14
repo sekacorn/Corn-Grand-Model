@@ -42,6 +42,10 @@ app.add_middleware(
 # Initialize store
 store = DuckDBStore(settings.db_path)
 store.init_schema()
+if settings.mock_data:
+    from sem_osc.mock_data import seed_mock_data
+
+    seed_mock_data(store, settings.mock_seed)
 _rate_limit_hits: dict[str, deque[float]] = defaultdict(deque)
 _rate_limit_lock = Lock()
 
@@ -155,7 +159,7 @@ class FitRequest(BaseModel):
 async def health():
     """Health check endpoint."""
     _ensure_db_ready()
-    return {"status": "healthy", "version": "0.3.1"}
+    return {"status": "healthy", "version": "0.3.1", "mock_data": settings.mock_data}
 
 
 @app.get("/series/observations")
@@ -600,6 +604,36 @@ async def correlate_outcome(request: CorrelateRequest):
     from sem_osc.outcomes.correlation import lagged_correlation, align_series
 
     try:
+        if settings.mock_data:
+            correlations = {
+                "fao": [0.12, 0.21, 0.34, 0.48, 0.57, 0.51, 0.43, 0.30, 0.18, 0.09],
+                "acled": [0.08, 0.16, 0.29, 0.41, 0.46, 0.44, 0.37, 0.24, 0.15, 0.06],
+            }
+            if request.outcome not in correlations:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Unknown outcome: {request.outcome}. Use 'fao' or 'acled'.",
+                )
+            values = correlations[request.outcome][: request.max_lag + 1]
+            all_lags = {
+                str(lag): {
+                    "lag": lag,
+                    "correlation": value,
+                    "p_value": round(max(0.001, 0.18 - abs(value) * 0.3), 4),
+                    "n": 26 - lag,
+                }
+                for lag, value in enumerate(values)
+            }
+            best_lag = max(range(len(values)), key=lambda lag: abs(values[lag]))
+            return {
+                "best_lag": best_lag,
+                "best_correlation": values[best_lag],
+                "best_p_value": all_lags[str(best_lag)]["p_value"],
+                "all_lags": all_lags,
+                "interpretation": "Mock deployment: moderate lagged relationship shown for UI demonstration.",
+                "mock_data": True,
+            }
+
         df = store.get_state_series()
         if len(df) == 0:
             raise HTTPException(
